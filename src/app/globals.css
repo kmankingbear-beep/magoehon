@@ -270,6 +270,8 @@ button, input, textarea { font: inherit; color: inherit; }
   box-shadow: 0 5px 0 #8cc4ec;
 }
 .btn.mic-huge.on { background: #ffe0e0; border-color: #e88; box-shadow: 0 5px 0 #e88; animation: pulse 1.2s infinite; }
+.chat-choices { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.4rem 0; }
+.choice.idea { font-size: 1.05rem; padding: 0.7rem 1rem; text-align: left; }
 .chat-memo { background: #fffaf2; border: 3px dashed var(--line); border-radius: var(--radius); padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .chat-memo dl { margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .chat-memo dt { font-weight: 700; font-size: 0.8rem; color: var(--soft); }

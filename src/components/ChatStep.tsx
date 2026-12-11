@@ -1,19 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/client";
-import type { ChatMessage, ChatTurn, Memo } from "@/lib/types";
+import { CHAT_OPENING, type ChatMessage, type ChatTurn, type Memo } from "@/lib/types";
 import { useSpeech } from "./useSpeech";
 import { useVoice } from "./useVoice";
 
-const EMPTY: Memo = { hero: "", adventure: "", message: "", from: "", to: "", notes: "" };
+const EMPTY: Memo = { hero: "", adventure: "", message: "", from: "", to: "", notes: "", outline: "" };
 
 const FIELDS: { key: keyof Memo; label: string }[] = [
+  { key: "message", label: "伝えたいこと" },
+  { key: "notes", label: "思い出・好きなもの" },
+  { key: "hero", label: "主人公" },
+  { key: "adventure", label: "どんなおはなし" },
+  { key: "outline", label: "おはなしのながれ" },
   { key: "to", label: "だれへ" },
   { key: "from", label: "だれから" },
-  { key: "hero", label: "主人公" },
-  { key: "adventure", label: "おはなし" },
-  { key: "message", label: "伝えたい言葉" },
-  { key: "notes", label: "思い出" },
 ];
 
 /** AIとおしゃべりしながら、絵本のもとになる話を聞き出す */
@@ -23,6 +24,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [memo, setMemo] = useState<Memo>(initial ?? EMPTY);
   const [ready, setReady] = useState(false);
+  const [choices, setChoices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
@@ -37,6 +39,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
       setMessages([...history, { role: "assistant", text: r.reply }]);
       setMemo((m) => ({ ...m, ...Object.fromEntries(Object.entries(r.memo).filter(([, v]) => v)) }));
       setReady(r.ready);
+      setChoices((r.choices ?? []).filter(Boolean).slice(0, 4));
       voice.speak(r.reply);
     } catch (e) {
       setError(e instanceof Error ? e.message : "うまくいきませんでした");
@@ -51,6 +54,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
     if (!v || busy) return;
     voice.stop();
     setText("");
+    setChoices([]);
     void ask([...messages, { role: "user", text: v }]);
   }
 
@@ -60,8 +64,9 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    // はじめに1回だけ、AIから話しかける
-    void ask([]);
+    // はじめの質問は「伝えたいこと」ひとつだけ。AIを待たずにすぐ出す
+    setMessages([{ role: "assistant", text: CHAT_OPENING }]);
+    voice.speak(CHAT_OPENING);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -76,6 +81,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
     voice.stop();
     setMessages(messages.slice(0, i));
     setReady(false);
+    setChoices([]);
   }
 
   const last = [...messages].reverse().find((m) => m.role === "assistant");
@@ -109,6 +115,15 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
           </div>
 
           {error && <p className="error">{error}</p>}
+
+          {choices.length > 0 && !busy && (
+            <div className="chat-choices">
+              <span className="hint">えらんでも、じぶんで考えても いいですよ</span>
+              <div className="choices">
+                {choices.map((c) => <button key={c} className="choice idea" onClick={() => answer(c)}>💡 {c}</button>)}
+              </div>
+            </div>
+          )}
 
           <div className="chat-input">
             {mic.supported && (

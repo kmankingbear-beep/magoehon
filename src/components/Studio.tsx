@@ -206,6 +206,9 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
         value={memo.adventure} onChange={set("adventure")} multiline />
       <VoiceField label="③ 最後に伝えたい言葉" hint="お孫さんへのメッセージ" placeholder="例: げんきに おおきくなってね"
         value={memo.message} onChange={set("message")} multiline />
+      {(memo.outline || initialMemo) && (
+        <VoiceField label="おはなしのながれ" hint="はじめ・なか・おわり。このながれで ページに 分けます" value={memo.outline ?? ""} onChange={set("outline")} multiline />
+      )}
       {(memo.notes || initialMemo) && (
         <VoiceField label="思い出・好きなもの" hint="物語の中に とりいれます" value={memo.notes ?? ""} onChange={set("notes")} multiline />
       )}

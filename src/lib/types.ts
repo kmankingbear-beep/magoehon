@@ -11,10 +11,20 @@ export type Memo = {
   to: string;
   /** AIとのおしゃべりで出てきた思い出や好きなもの(物語に生かす) */
   notes?: string;
+  /** おしゃべりで決めた、おはなしのながれ(はじめ・なか・おわり) */
+  outline?: string;
 };
 
 export type ChatMessage = { role: "user" | "assistant"; text: string };
-export type ChatTurn = { reply: string; memo: Memo; ready: boolean };
+export type ChatTurn = {
+  reply: string; memo: Memo; ready: boolean;
+  /** AIが出したアイデア(画面にボタンで出す。えらんでも、自分で考えてもよい) */
+  choices?: string[];
+};
+
+/** おしゃべりの最初の質問(AIを待たずにすぐ出す) */
+export const CHAT_OPENING =
+  "こんにちは。いっしょに 絵本を つくりましょう。はじめに ひとつだけ 教えてください。お孫さんに いちばん 伝えたいことは なんですか?";
 
 export type ArtStyle = "watercolor" | "crayon" | "pastel";
 
