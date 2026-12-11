@@ -269,20 +269,41 @@ ${all}
   );
 }
 
-/** 挿絵を作る。Gemini があれば Gemini、なければ OpenAI。references は見本の絵(data URL) */
+/** Gemini の絵が使えなかった(無料枠で上限0・支払い設定なし など)ときの時刻。しばらくは Gemini をためさない */
+let geminiImageDownAt = 0;
+const GEMINI_IMAGE_RETRY_MS = 10 * 60 * 1000;
+
+/**
+ * 挿絵を作る。references は見本の絵(data URL)。
+ * Google AI Studio(Gemini)を優先。Gemini の絵が使えない(支払い設定がまだ等)ときは Cloudflare、なければ OpenAI。
+ * IMAGE_ENGINE=cloudflare を入れると、Gemini をためさず Cloudflare を使う。
+ */
 export async function generateIllustration(prompt: string, references: string[] = []): Promise<{ image: string; engine: string }> {
-  // 無料の Cloudflare を優先。なければ Gemini、なければ OpenAI
-  if (hasCloudflare()) {
+  const preferCloudflare = process.env.IMAGE_ENGINE === "cloudflare";
+  let geminiErr = "";
+  if (process.env.GEMINI_API_KEY && !preferCloudflare && Date.now() - geminiImageDownAt > GEMINI_IMAGE_RETRY_MS) {
     try {
-      // FLUX.2 klein: 見本の絵(設定画)を見ながらかけるので、ページごとの見た目がそろいやすい
-      return { image: await toJpeg(await fluxKlein(prompt, references), 2048), engine: "flux-2-klein" };
+      return { image: await toJpeg(await geminiImage(prompt, references), 2048), engine: "gemini" };
     } catch (e) {
-      console.error("flux-2-klein failed, falling back to schnell", e);
-      return { image: await toJpeg(await cloudflareImage(prompt), 2048), engine: `flux-1-schnell (klein: ${String(e).slice(0, 200)})` };
+      geminiErr = String(e instanceof Error ? e.message : e).slice(0, 200);
+      console.error("gemini image failed", geminiErr);
+      // 回数の上限・支払い設定なし・モデルが使えない → しばらく Gemini をやすむ(毎回まつのをさける)
+      if (/\b(429|403|404)\b|RESOURCE_EXHAUSTED|PERMISSION_DENIED|NOT_FOUND|quota|billing/i.test(geminiErr)) geminiImageDownAt = Date.now();
+      if (!hasCloudflare()) throw e;
     }
   }
-  const raw = process.env.GEMINI_API_KEY ? await geminiImage(prompt, references) : await openaiImage(prompt);
-  return { image: await toJpeg(raw), engine: process.env.GEMINI_API_KEY ? "gemini" : "openai" };
+  if (hasCloudflare()) {
+    const note = geminiErr ? ` (gemini: ${geminiErr})` : "";
+    try {
+      // FLUX.2 klein: 見本の絵(設定画)を見ながらかけるので、ページごとの見た目がそろいやすい
+      return { image: await toJpeg(await fluxKlein(prompt, references), 2048), engine: "flux-2-klein" + note };
+    } catch (e) {
+      console.error("flux-2-klein failed, falling back to schnell", e);
+      return { image: await toJpeg(await cloudflareImage(prompt), 2048), engine: `flux-1-schnell (klein: ${String(e).slice(0, 200)})${note}` };
+    }
+  }
+  if (process.env.GEMINI_API_KEY && !preferCloudflare) return { image: await toJpeg(await geminiImage(prompt, references), 2048), engine: "gemini" };
+  return { image: await toJpeg(await openaiImage(prompt)), engine: "openai" };
 }
 
 /** Cloudflare Workers AI の FLUX.2 klein(見本の絵を最大4枚まで渡せる) */
