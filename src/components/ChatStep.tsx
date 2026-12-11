@@ -17,6 +17,11 @@ const FIELDS: { key: keyof Memo; label: string }[] = [
   { key: "from", label: "だれから" },
 ];
 
+/** 「はじめ: なか: おわり:」のように見出しだけのものは、まだ決まっていないあつかい */
+function hasContent(v: unknown) {
+  return typeof v === "string" && v.replace(/(はじめ|なか|おわり)\s*[::]/g, "").trim() !== "";
+}
+
 /** AIとおしゃべりしながら、絵本のもとになる話を聞き出す */
 export default function ChatStep({ initial, onDone, onTypeInstead }: {
   initial?: Memo; onDone: (memo: Memo) => void; onTypeInstead: (memo: Memo) => void;
@@ -37,7 +42,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
     try {
       const r = await postJson<ChatTurn>("/api/chat", { history });
       setMessages([...history, { role: "assistant", text: r.reply }]);
-      setMemo((m) => ({ ...m, ...Object.fromEntries(Object.entries(r.memo).filter(([, v]) => v)) }));
+      setMemo((m) => ({ ...m, ...Object.fromEntries(Object.entries(r.memo).filter(([, v]) => hasContent(v))) }));
       setReady(r.ready);
       setChoices((r.choices ?? []).filter(Boolean).slice(0, 4));
       voice.speak(r.reply);
@@ -146,8 +151,8 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
           <span className="label">わかったこと</span>
           <dl>
             {FIELDS.map((f) => (
-              <div key={f.key} className={memo[f.key] ? "got" : ""}>
-                <dt>{memo[f.key] ? "✓" : "・"} {f.label}</dt>
+              <div key={f.key} className={hasContent(memo[f.key]) ? "got" : ""}>
+                <dt>{hasContent(memo[f.key]) ? "✓" : "・"} {f.label}</dt>
                 <dd>{memo[f.key] || "まだ"}</dd>
               </div>
             ))}

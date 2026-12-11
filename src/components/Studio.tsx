@@ -136,7 +136,7 @@ function Home({ onNew, onOpen }: { onNew: () => void; onOpen: (b: Book) => void 
 
 /* ---------- 1. おはなしメモ ---------- */
 function VoiceField(props: {
-  label: string; hint: string; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string;
+  label: string; hint: string; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; rows?: number;
 }) {
   const { supported, listening, toggle } = useSpeech((t) => props.onChange(props.value ? props.value + t : t));
   const Input = props.multiline ? "textarea" : "input";
@@ -150,7 +150,7 @@ function VoiceField(props: {
           value={props.value}
           placeholder={props.placeholder}
           onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => props.onChange(e.target.value)}
-          rows={props.multiline ? 3 : undefined}
+          rows={props.multiline ? (props.rows ?? 3) : undefined}
         />
         {supported && (
           <button type="button" className={`btn mic ${listening ? "on" : ""}`} onClick={toggle} aria-label="声で入力">
@@ -200,14 +200,14 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
     <section className="card">
       <h1>{initialMemo ? "おはなしの まとめ" : "おはなしを きかせてください"}</h1>
       <p className="lead">{initialMemo ? "AIが まとめました。ちがうところは なおせます。" : "3つだけ教えてください。🎤 を押すと声で入力できます。"}</p>
-      <VoiceField label="① 主人公はだれ?" hint="お孫さんの名前や、好きな動物など" placeholder="例: はるとくんと、いぬのポチ"
-        value={memo.hero} onChange={set("hero")} />
-      <VoiceField label="② どんなおはなし?" hint="冒険、思い出、好きなことなど" placeholder="例: うみへ さかなを つりにいく"
-        value={memo.adventure} onChange={set("adventure")} multiline />
-      <VoiceField label="③ 最後に伝えたい言葉" hint="お孫さんへのメッセージ" placeholder="例: げんきに おおきくなってね"
+      <VoiceField label="① お孫さんに伝えたいこと" hint="絵本のさいごに のります" placeholder="例: げんきに おおきくなってね"
         value={memo.message} onChange={set("message")} multiline />
+      <VoiceField label="② 主人公はだれ?" hint="お孫さんの名前や、好きな動物など" placeholder="例: はるとくんと、いぬのポチ"
+        value={memo.hero} onChange={set("hero")} />
+      <VoiceField label="③ どんなおはなし?" hint="冒険、思い出、好きなことなど" placeholder="例: うみへ さかなを つりにいく"
+        value={memo.adventure} onChange={set("adventure")} multiline />
       {(memo.outline || initialMemo) && (
-        <VoiceField label="おはなしのながれ" hint="はじめ・なか・おわり。このながれで ページに 分けます" value={memo.outline ?? ""} onChange={set("outline")} multiline />
+        <VoiceField label="おはなしのながれ" hint="はじめ・なか・おわり。このながれで ページに 分けます" value={memo.outline ?? ""} onChange={set("outline")} multiline rows={5} />
       )}
       {(memo.notes || initialMemo) && (
         <VoiceField label="思い出・好きなもの" hint="物語の中に とりいれます" value={memo.notes ?? ""} onChange={set("notes")} multiline />
