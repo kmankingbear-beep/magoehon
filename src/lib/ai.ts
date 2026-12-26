@@ -132,6 +132,7 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
     : geminiWorkingModel ? [geminiWorkingModel, ...GEMINI_TEXT_MODELS.filter((m) => m !== geminiWorkingModel)] : GEMINI_TEXT_MODELS;
   const contents = messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
   let lastErr: unknown = null;
+  let limited = false;
   lastText.geminiTries = [];
   for (const model of models) {
     let useThinking = true;
@@ -169,11 +170,8 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
         if (/\b404\b|not found|NOT_FOUND|not supported/i.test(msg)) break;
         // こみあっている・返事がおそい → 待たずに次のモデルへ
         if (/\b50[0-4]\b|UNAVAILABLE|overloaded|abort|timeout/i.test(msg) || (e instanceof Error && /Abort|Timeout/.test(e.name))) break;
-        // 1分あたりの回数を超えた → 少し待ってもう一度
-        if (/\b429\b|RESOURCE_EXHAUSTED/i.test(msg)) {
-          if (attempt === 0 && !/per ?day|PerDay/i.test(msg)) { await new Promise((r) => setTimeout(r, 8000)); continue; }
-          throw new GeminiUserError("きょうの無料分を使いきったか、こみあっています。しばらくしてからおためしください。");
-        }
+        // 回数の上限(モデルごとに別)→ 次のモデルへ
+        if (/\b429\b|RESOURCE_EXHAUSTED/i.test(msg)) { limited = true; break; }
         if (/API key|API_KEY|PERMISSION_DENIED|\b401\b|\b403\b/i.test(msg)) throw e;
         // 考える時間の設定に対応していないモデル → 設定なしでもう一度
         if (/\b400\b|INVALID_ARGUMENT/i.test(msg)) useThinking = false;
@@ -181,6 +179,7 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
       console.error("gemini text retry", model, attempt, String(lastErr).slice(0, 300));
     }
   }
+  if (limited) throw new GeminiUserError("きょうの無料分を使いきったか、こみあっています。しばらくしてからおためしください。");
   throw lastErr instanceof Error ? lastErr : new Error("gemini failed");
 }
 
@@ -423,7 +422,7 @@ const CHAT_SYSTEM = `あなたは、おじいちゃん・おばあちゃんが�
    - 見えたもの、音、におい、食べたもの、着ていたもの(絵をかくときの手がかりになる)
 3. 体験を どんな絵本にするかを決める。choices で2〜3個出して選んでもらい、「ほかの考えでも いいですよ」と必ず添える。
    例: 「こどものころの わたしが 主人公」「お孫さんが むかしへ あそびにいく」「どうぶつたちの おはなしに する」
-4. 聞いた体験を「はじめ・なか・おわり」に短くまとめて見せ、ちがうところや足したいところがないか聞く。
+4. 聞いた体験を「はじめ・なか・おわり」に短くまとめて、reply の中に書いて見せ(memo に書くだけでは、相手に見えない)、ちがうところや足したいところがないか聞く。
    「絵本なので、ほんとうには なかった ふしぎなことを、ひとつ 足しても いいですよ」と誘い、中身はご本人に考えてもらう。
 5. 絵本の最後のページにのせる、お孫さんへの ひとことを聞く。体験談の中ですでに話していれば、「さいごの ことばは『…』で いいですか?」と確かめるだけにする。
 6. 最後に、だれに贈るか(呼び名)・お孫さんから何と呼ばれているかを1回でまとめて聞き(会話の中ですでにわかっていれば聞かない)、「この内容で絵本をつくりましょうか?」と聞く。
