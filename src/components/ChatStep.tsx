@@ -1,18 +1,19 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/client";
-import { CHAT_OPENING, type ChatMessage, type ChatTurn, type Memo } from "@/lib/types";
+import { CHAT_OPENING, canMakeStory, type ChatMessage, type ChatTurn, type Memo } from "@/lib/types";
 import { useSpeech } from "./useSpeech";
 import { useVoice } from "./useVoice";
 
-const EMPTY: Memo = { hero: "", adventure: "", message: "", from: "", to: "", notes: "", outline: "" };
+const EMPTY: Memo = { experience: "", hero: "", adventure: "", message: "", from: "", to: "", notes: "", outline: "" };
 
 const FIELDS: { key: keyof Memo; label: string }[] = [
   { key: "message", label: "伝えたいこと" },
-  { key: "notes", label: "思い出・好きなもの" },
+  { key: "experience", label: "体験したこと" },
   { key: "hero", label: "主人公" },
   { key: "adventure", label: "どんなおはなし" },
   { key: "outline", label: "おはなしのながれ" },
+  { key: "notes", label: "ほかに 入れたいこと" },
   { key: "to", label: "だれへ" },
   { key: "from", label: "だれから" },
 ];
@@ -161,7 +162,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
         </aside>
       </div>
 
-      <button className={`btn primary huge ${ready ? "glow" : ""}`} disabled={!(memo.hero && memo.adventure && memo.message) || busy} onClick={() => { voice.stop(); onDone(memo); }}>
+      <button className={`btn primary huge ${ready ? "glow" : ""}`} disabled={!canMakeStory(memo) || busy} onClick={() => { voice.stop(); onDone(memo); }}>
         このおはなしで 絵本をつくる
       </button>
     </section>

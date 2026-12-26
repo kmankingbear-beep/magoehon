@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { illustrate, illustrateCharacters, newId, postJson } from "@/lib/client";
 import { deleteBook, listBooks, saveBook } from "@/lib/store";
 import {
-  ART_STYLES, EXTRA_PAGES, STORY_PAGE_OPTIONS,
+  ART_STYLES, EXTRA_PAGES, STORY_PAGE_OPTIONS, canMakeStory,
   type Book, type Memo, type ServerStatus, type StoryResult,
 } from "@/lib/types";
 import { useSpeech } from "./useSpeech";
@@ -105,7 +105,7 @@ function Home({ onNew, onOpen }: { onNew: () => void; onOpen: (b: Book) => void 
   return (
     <section className="card center">
       <h1>お孫さんに贈る、<br />世界にひとつの絵本</h1>
-      <p className="lead">お話を聞かせてください。AIが文章と絵にします。</p>
+      <p className="lead">あなたの体験したことを 聞かせてください。AIといっしょに 絵本にします。</p>
       <button className="btn primary huge" onClick={onNew}>あたらしい絵本をつくる</button>
       {books.length > 0 && (
         <>
@@ -169,7 +169,7 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof Memo) => (v: string) => setMemo((m) => ({ ...m, [k]: v }));
-  const ready = memo.hero.trim() && memo.adventure.trim() && memo.message.trim();
+  const ready = canMakeStory(memo);
 
   async function submit() {
     setBusy(true);
@@ -199,18 +199,21 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
   return (
     <section className="card">
       <h1>{initialMemo ? "おはなしの まとめ" : "おはなしを きかせてください"}</h1>
-      <p className="lead">{initialMemo ? "AIが まとめました。ちがうところは なおせます。" : "3つだけ教えてください。🎤 を押すと声で入力できます。"}</p>
+      <p className="lead">{initialMemo ? "AIが まとめました。ちがうところは なおせます。" : "体験したことを もとに 絵本をつくります。🎤 を押すと声で入力できます。"}</p>
       <VoiceField label="① お孫さんに伝えたいこと" hint="絵本のさいごに のります" placeholder="例: げんきに おおきくなってね"
         value={memo.message} onChange={set("message")} multiline />
-      <VoiceField label="② 主人公はだれ?" hint="お孫さんの名前や、好きな動物など" placeholder="例: はるとくんと、いぬのポチ"
+      <VoiceField label="② 体験したこと" hint="ほんとうに あったこと。いつごろ、どこで、だれと、どうなったか。この体験が おはなしの もとになります"
+        placeholder="例: こどものころ、ともだちと川で さかなを とった。ころんで ずぶぬれに なったけれど、みんなで わらった"
+        value={memo.experience ?? ""} onChange={set("experience")} multiline rows={5} />
+      <VoiceField label="③ 主人公はだれ?" hint="こどものころの ご自身、お孫さん、動物など" placeholder="例: こどものころの おばあちゃん"
         value={memo.hero} onChange={set("hero")} />
-      <VoiceField label="③ どんなおはなし?" hint="冒険、思い出、好きなことなど" placeholder="例: うみへ さかなを つりにいく"
+      <VoiceField label="どんなおはなしにする?" hint="体験したことを どんな絵本にするか。空のままでも つくれます" placeholder="例: はるとくんが むかしの川へ あそびにいく"
         value={memo.adventure} onChange={set("adventure")} multiline />
       {(memo.outline || initialMemo) && (
         <VoiceField label="おはなしのながれ" hint="はじめ・なか・おわり。このながれで ページに 分けます" value={memo.outline ?? ""} onChange={set("outline")} multiline rows={5} />
       )}
       {(memo.notes || initialMemo) && (
-        <VoiceField label="思い出・好きなもの" hint="物語の中に とりいれます" value={memo.notes ?? ""} onChange={set("notes")} multiline />
+        <VoiceField label="ほかに 入れたいこと" hint="お孫さんの好きなものなど" value={memo.notes ?? ""} onChange={set("notes")} multiline />
       )}
       <div className="two">
         <VoiceField label="だれから?" hint="表紙にのります" placeholder="例: おばあちゃん" value={memo.from} onChange={set("from")} />

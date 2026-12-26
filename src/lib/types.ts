@@ -1,7 +1,9 @@
 export type Memo = {
+  /** 贈る人が ほんとうに体験したこと。物語の土台にする(まえに作った絵本にはない) */
+  experience?: string;
   /** 主人公(お孫さんの名前や、動物など) */
   hero: string;
-  /** どんなおはなし・冒険か */
+  /** 体験談を どんなおはなしにするか */
   adventure: string;
   /** 最後に伝えたい言葉 */
   message: string;
@@ -9,11 +11,16 @@ export type Memo = {
   from: string;
   /** 贈る相手(例: はるとくん) */
   to: string;
-  /** AIとのおしゃべりで出てきた思い出や好きなもの(物語に生かす) */
+  /** お孫さんの好きなものなど、体験談のほかに物語へ入れたいこと */
   notes?: string;
   /** おしゃべりで決めた、おはなしのながれ(はじめ・なか・おわり) */
   outline?: string;
 };
+
+/** 絵本をつくりはじめられるか。体験談がない前の絵本も、作りなおせるようにする */
+export function canMakeStory(m: Memo) {
+  return Boolean(m.message.trim() && m.hero.trim() && (m.experience?.trim() || m.adventure.trim()));
+}
 
 export type ChatMessage = { role: "user" | "assistant"; text: string };
 export type ChatTurn = {
