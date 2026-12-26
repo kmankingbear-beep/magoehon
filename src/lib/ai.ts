@@ -149,7 +149,7 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
             temperature: 0.8,
             // 考える時間を短くして、返事を早くする
             ...(useThinking ? { thinkingConfig: { thinkingLevel: effort === "low" ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW } } : {}),
-            abortSignal: AbortSignal.timeout(60_000),
+            abortSignal: AbortSignal.timeout(effort === "low" ? 25_000 : 45_000),
           },
         });
         const parsed = schema.safeParse(extractJson(res.text ?? ""));
@@ -167,6 +167,8 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
         note(msg.match(/\b[45]\d\d\b/)?.[0] ?? (e instanceof Error ? e.name : "error"));
         // モデルが見つからない → 次のモデルへ
         if (/\b404\b|not found|NOT_FOUND|not supported/i.test(msg)) break;
+        // こみあっている・返事がおそい → 待たずに次のモデルへ
+        if (/\b50[0-4]\b|UNAVAILABLE|overloaded|abort|timeout/i.test(msg) || (e instanceof Error && /Abort|Timeout/.test(e.name))) break;
         // 1分あたりの回数を超えた → 少し待ってもう一度
         if (/\b429\b|RESOURCE_EXHAUSTED/i.test(msg)) {
           if (attempt === 0 && !/per ?day|PerDay/i.test(msg)) { await new Promise((r) => setTimeout(r, 8000)); continue; }

@@ -15,6 +15,6 @@ export async function POST(req: Request) {
     return Response.json({ ...turn, engine: lastText.engine, geminiError: lastText.geminiError || undefined, geminiTries: lastText.geminiTries });
   } catch (e) {
     console.error(e);
-    return Response.json({ error: e instanceof Error ? e.message : "エラーが起きました" }, { status: 500 });
+    return Response.json({ error: e instanceof Error ? e.message : "エラーが起きました", geminiError: lastText.geminiError || undefined, geminiTries: lastText.geminiTries }, { status: 500 });
   }
 }
