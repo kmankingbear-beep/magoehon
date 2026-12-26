@@ -112,7 +112,7 @@ function extractJson(text: string): unknown {
 class GeminiUserError extends Error {}
 
 /** さいごに返事をしたAI(動作確認用) */
-export const lastText = { engine: "", geminiError: "" };
+export const lastText = { engine: "", geminiError: "", geminiTries: [] as string[] };
 
 /** Gemini に渡す JSON Schema("$schema" の行は外す) */
 function jsonSchemaFor(schema: z.ZodType) {
@@ -121,8 +121,8 @@ function jsonSchemaFor(schema: z.ZodType) {
   return js;
 }
 
-/** Gemini の無料枠で使う文章モデル。上から順にためし、見つからなければ次へ */
-const GEMINI_TEXT_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"];
+/** Gemini の無料枠で使う文章モデル。公開アプリで動くと確かめた 3.6 を先頭に。上から順にためし、見つからなければ次へ */
+const GEMINI_TEXT_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"];
 let geminiWorkingModel: string | null = null;
 
 async function geminiJson<T extends z.ZodType>(schema: T, system: string, messages: Msg[], effort: "low" | "medium"): Promise<z.infer<T>> {
@@ -132,9 +132,12 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
     : geminiWorkingModel ? [geminiWorkingModel, ...GEMINI_TEXT_MODELS.filter((m) => m !== geminiWorkingModel)] : GEMINI_TEXT_MODELS;
   const contents = messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
   let lastErr: unknown = null;
+  lastText.geminiTries = [];
   for (const model of models) {
     let useThinking = true;
     for (let attempt = 0; attempt < 2; attempt++) {
+      const startedAt = Date.now();
+      const note = (what: string) => lastText.geminiTries.push(`${model} ${what} ${Math.round((Date.now() - startedAt) / 1000)}s`);
       try {
         const res = await ai.models.generateContent({
           model,
@@ -151,14 +154,17 @@ async function geminiJson<T extends z.ZodType>(schema: T, system: string, messag
         });
         const parsed = schema.safeParse(extractJson(res.text ?? ""));
         if (parsed.success) {
+          note("ok");
           geminiWorkingModel = model;
           lastText.engine = `gemini:${model}`;
           return parsed.data;
         }
+        note("bad json");
         lastErr = new Error(`gemini bad json: ${parsed.error.message.slice(0, 200)}`);
       } catch (e) {
         lastErr = e;
         const msg = String(e instanceof Error ? e.message : e);
+        note(msg.match(/\b[45]\d\d\b/)?.[0] ?? (e instanceof Error ? e.name : "error"));
         // モデルが見つからない → 次のモデルへ
         if (/\b404\b|not found|NOT_FOUND|not supported/i.test(msg)) break;
         // 1分あたりの回数を超えた → 少し待ってもう一度
@@ -237,6 +243,8 @@ ${memo.experience}
 体験談の生かし方:
 - 体験の順番、場所、いっしょにいた人、起きたこと、そのときの気持ちを、物語の中心の出来事にする。別の冒険に置きかえない。
 - 体験談にない事実(地名、年、人の名前、結果など)を、ほんとうのことのように書き足さない。場面をつなぐ小さな描写は足してよい。
+- 主人公が贈る人ご自身のこどものころなら、characterSheet は、おばあちゃんなら女の子(girl)、おじいちゃんなら男の子(boy)にする。
+- 人の名前は呼び名だけにし、名字は物語に書かない。
 - 主人公がお孫さんや動物でも、起きる出来事と気持ちは体験談に沿わせる。
 - 音、におい、食べもの、遊びなど、ご本人の言葉をそのまま生かす。
 - つらい出来事は、こわい場面としては描かず、助け合いや、そこで大切だと思ったことを中心にする。
@@ -424,13 +432,15 @@ const CHAT_SYSTEM = `あなたは、おじいちゃん・おばあちゃんが�
 
 話し方:
 - やさしく、ゆっくり、短く。1回の返事は2文まで、全角80文字くらいまで(手順4でまとめを見せるときだけ、全角160文字くらいまで)。
-- 質問は1回に1つだけ。答えやすい具体的な質問にする。
+- 質問は1回に1つだけ。答えやすい具体的な質問にする。会話が止まらないように、返事のさいごは必ず次の質問にする。
+- 気持ちなど、相手がもう話したことは聞き直さない。choices は、いま聞いていることの答えだけにする(もう決まったことは出さない)。
 - 相手の言葉をまず受け止めて、ほめたり共感したりしてから次へ進む。
 - むずかしい言葉、カタカナ語、絵文字は使わない。reply と choices は、ひらがなを多めにする(むずかしい漢字は使わない)。
 - 往復はできるだけ少なく(全部で8〜10往復くらい)。相手がたくさん話してくれたら、聞けたことは聞き直さずに先へ進む。
 
 個人情報の約束:
-- 名前は、ふだんの呼び名(例「はるとくん」)だけでよい。名字やフルネーム、住所、学校名は聞かない。相手が言っても memo には呼び名だけを書く。体験談に出てくる友だちや家族も「ともだち」「おかあさん」や呼び名で書く。
+- 名前は、ふだんの呼び名(例「はるとくん」)だけでよい。名字やフルネーム、住所、学校名は聞かない。相手が言っても memo には呼び名だけを書く。体験談に出てくる友だちや家族も同じ。experience や outline にも名字は書かない。
+  例: 相手が「友だちの田中よしおくんと」と言ったら、memo には「友だちの よしおくんと」と書く。reply でも名字は言わない。
 - 病気やけがの話は物語に入れない。もし出たら、やさしく受け止めて、memo には書かない。
 
 choices:

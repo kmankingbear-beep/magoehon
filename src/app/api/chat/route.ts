@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   }
   try {
     const turn = await chatTurn(history.slice(-40));
-    return Response.json({ ...turn, engine: lastText.engine, geminiError: lastText.geminiError || undefined });
+    return Response.json({ ...turn, engine: lastText.engine, geminiError: lastText.geminiError || undefined, geminiTries: lastText.geminiTries });
   } catch (e) {
     console.error(e);
     return Response.json({ error: e instanceof Error ? e.message : "エラーが起きました" }, { status: 500 });
