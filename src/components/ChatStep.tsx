@@ -8,12 +8,12 @@ import { useVoice } from "./useVoice";
 const EMPTY: Memo = { experience: "", hero: "", adventure: "", message: "", from: "", to: "", notes: "", outline: "" };
 
 const FIELDS: { key: keyof Memo; label: string }[] = [
-  { key: "message", label: "伝えたいこと" },
   { key: "experience", label: "体験したこと" },
   { key: "hero", label: "主人公" },
   { key: "adventure", label: "どんなおはなし" },
   { key: "outline", label: "おはなしのながれ" },
   { key: "notes", label: "ほかに 入れたいこと" },
+  { key: "message", label: "さいごの ひとこと" },
   { key: "to", label: "だれへ" },
   { key: "from", label: "だれから" },
 ];
@@ -70,7 +70,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    // はじめの質問は「伝えたいこと」ひとつだけ。AIを待たずにすぐ出す
+    // はじめの質問は、体験したことについて。AIを待たずにすぐ出す
     setMessages([{ role: "assistant", text: CHAT_OPENING }]);
     voice.speak(CHAT_OPENING);
     // eslint-disable-next-line react-hooks/exhaustive-deps

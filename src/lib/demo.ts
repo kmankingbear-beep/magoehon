@@ -46,7 +46,6 @@ export function demoStory(memo: Memo, storyPageCount: number): StoryResult {
 
 const SCRIPT: { key: keyof Memo | null; ask: (m: Memo) => string; choices?: (m: Memo) => string[] }[] = [
   { key: null, ask: () => CHAT_OPENING },
-  { key: "message", ask: () => "すてきな ことばですね。そう 思うように なった できごとを、教えてください。小さな ことでも いいですよ。" },
   { key: "experience", ask: () => "よく 話してくださいましたね。それは いつごろ、どこでの ことですか?" },
   { key: "experience", ask: () => "けしきが 目に うかびます。そのとき、どんな きもちでしたか?" },
   {
@@ -60,7 +59,8 @@ const SCRIPT: { key: keyof Memo | null; ask: (m: Memo) => string; choices?: (m: 
     choices: () => ["あったことを そのまま おはなしに", "むかしの 場所へ あそびにいく", "ふしぎなことが ひとつ おきる"],
   },
   { key: "adventure", ask: () => "いいですね。ほんとうには なかったことを、ひとつ 足しても いいですよ。なにを 足しましょう?" },
-  { key: "outline", ask: () => "わくわくしますね。さいごに、この絵本は どなたに 贈りますか? よびなで 教えてください。" },
+  { key: "outline", ask: () => "わくわくしますね。絵本の さいごに、お孫さんへ ひとこと のせましょう。どんな ことばに しますか?" },
+  { key: "message", ask: () => "すてきな ことばですね。さいごに、この絵本は どなたに 贈りますか? よびなで 教えてください。" },
   { key: "to", ask: (m) => `${m.to}に 贈るんですね。${m.to}からは、なんと 呼ばれていますか?` },
   { key: "from", ask: () => "とても すてきな おはなしに なりそうです。この内容で 絵本を つくりましょうか?" },
 ];

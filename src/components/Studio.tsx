@@ -200,13 +200,13 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
     <section className="card">
       <h1>{initialMemo ? "おはなしの まとめ" : "おはなしを きかせてください"}</h1>
       <p className="lead">{initialMemo ? "AIが まとめました。ちがうところは なおせます。" : "体験したことを もとに 絵本をつくります。🎤 を押すと声で入力できます。"}</p>
-      <VoiceField label="① お孫さんに伝えたいこと" hint="絵本のさいごに のります" placeholder="例: げんきに おおきくなってね"
-        value={memo.message} onChange={set("message")} multiline />
-      <VoiceField label="② 体験したこと" hint="ほんとうに あったこと。いつごろ、どこで、だれと、どうなったか。この体験が おはなしの もとになります"
+      <VoiceField label="① 体験したこと" hint="ほんとうに あったこと。いつごろ、どこで、だれと、どうなったか。この体験が おはなしの もとになります"
         placeholder="例: こどものころ、ともだちと川で さかなを とった。ころんで ずぶぬれに なったけれど、みんなで わらった"
         value={memo.experience ?? ""} onChange={set("experience")} multiline rows={5} />
-      <VoiceField label="③ 主人公はだれ?" hint="こどものころの ご自身、お孫さん、動物など" placeholder="例: こどものころの おばあちゃん"
+      <VoiceField label="② 主人公はだれ?" hint="こどものころの ご自身、お孫さん、動物など" placeholder="例: こどものころの おばあちゃん"
         value={memo.hero} onChange={set("hero")} />
+      <VoiceField label="③ お孫さんへの さいごの ひとこと" hint="さいごのページに のります" placeholder="例: げんきに おおきくなってね"
+        value={memo.message} onChange={set("message")} multiline />
       <VoiceField label="どんなおはなしにする?" hint="体験したことを どんな絵本にするか。空のままでも つくれます" placeholder="例: はるとくんが むかしの川へ あそびにいく"
         value={memo.adventure} onChange={set("adventure")} multiline />
       {(memo.outline || initialMemo) && (
