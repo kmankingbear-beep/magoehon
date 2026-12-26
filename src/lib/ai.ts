@@ -233,6 +233,19 @@ async function parse<T extends z.ZodType>(schema: T, user: string): Promise<z.in
   return structured(schema, SYSTEM, [{ role: "user", content: user }], { effort: "medium", maxTokens: process.env.ANTHROPIC_API_KEY ? 16000 : 4000 });
 }
 
+/** 主人公が贈る人ご自身のとき、性別を取りちがえないように、はっきり伝える */
+function heroNote(memo: Memo) {
+  if (!/わたし|私|ぼく|僕|おれ|俺|自分|自身|本人|ばあ|じい/.test(memo.hero)) return "";
+  const child = /こども|子ども|子供|小学|小さい|ちいさい|むかし|昔/.test(memo.hero);
+  if (/ばあ|ばぁ|ばば/.test(memo.from)) return child
+    ? "(贈る人ご自身のこどものころ。女の子。characterSheet と scene では必ず Japanese girl と書き、文章で「ぼく」と言わせない)"
+    : "(贈る人ご自身。女性。characterSheet と scene でも女性として書く)";
+  if (/じい|じぃ|じじ/.test(memo.from)) return child
+    ? "(贈る人ご自身のこどものころ。男の子。characterSheet と scene では必ず Japanese boy と書く)"
+    : "(贈る人ご自身。男性。characterSheet と scene でも男性として書く)";
+  return "";
+}
+
 export async function generateStory(memo: Memo, storyPageCount: number): Promise<StoryResult> {
   const story = await parse(
     StorySchema,
@@ -244,14 +257,13 @@ ${memo.experience}
 体験談の生かし方:
 - 体験の順番、場所、いっしょにいた人、起きたこと、そのときの気持ちを、物語の中心の出来事にする。別の冒険に置きかえない。
 - 体験談にない事実(地名、年、人の名前、結果など)を、ほんとうのことのように書き足さない。場面をつなぐ小さな描写は足してよい。
-- 主人公が贈る人ご自身のこどものころなら、characterSheet は、おばあちゃんなら女の子(girl)、おじいちゃんなら男の子(boy)にする。
 - 人の名前は呼び名だけにし、名字は物語に書かない。
 - 主人公がお孫さんや動物でも、起きる出来事と気持ちは体験談に沿わせる。
 - 音、におい、食べもの、遊びなど、ご本人の言葉をそのまま生かす。
 - つらい出来事は、こわい場面としては描かず、助け合いや、そこで大切だと思ったことを中心にする。
 - 昔の話なら、scene と characterSheet に、その時代の服、家、道具、風景を英語で具体的に書く。時代がわからなければ決めつけない。
 
-` : ""}主人公: ${memo.hero}
+` : ""}主人公: ${memo.hero}${heroNote(memo)}
 どんなおはなし: ${memo.adventure || "体験談に沿ったおはなし"}
 最後に伝えたい言葉: ${memo.message}
 贈る人: ${memo.from}
@@ -454,7 +466,7 @@ memo には、これまでの会話でわかったことをすべて入れて返
 - adventure: 体験談を、どんなおはなしにするか(1〜2文)
 - outline: 決まったながれ。「はじめ: …」「なか: …」「おわり: …」の3行。決まったところまで書く。ご本人が足した「ほんとうには なかったこと」は、ここにだけ書く
 - notes: お孫さんの好きなものなど、体験談のほかに物語へ入れたいこと(箇条書き)
-- to: だれに贈るか(呼び名)。from: お孫さんから何と呼ばれているか(例「おばあちゃん」)
+- to: だれに贈るか(呼び名)。from: お孫さんから何と呼ばれているか。どちらも相手が言うまでは空文字にし、名前や呼び名を想像で書かない
 experience, hero, adventure, message がそろい、ながれの「おわり」まで決まったら、ready を true にする。
 相手がもっと話したそうなら、ready のあとも会話を続けてよい。`;
 
