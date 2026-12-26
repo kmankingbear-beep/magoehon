@@ -3,11 +3,12 @@
  * 公開アプリ(ai.ts)と、Claudeの中で動くページ(claude-page/)の両方で使う。
  */
 import { z } from "zod";
+import { kanjiLevelOf, kanjiRule, type KanjiLevel } from "./kanji";
 import type { ChatMessage, Memo } from "./types";
 
 export const SYSTEM = `あなたは、おじいちゃん・おばあちゃんがお孫さんに贈る絵本を一緒につくる、やさしい絵本作家です。
-- 対象は3〜8歳くらいの子ども。ひらがな中心で、むずかしい漢字は使わない。
-- 1ページの文章は2〜3文、全角60文字以内。声に出して読みやすいリズムにする。
+- 対象は子ども。漢字の使い方は、依頼にある「漢字のレベル」を必ず守る。
+- 1ページの文章は2〜3文、全角60文字以内(依頼に別の長さがあれば、そちら)。声に出して読みやすいリズムにする。
 - 怖い・悲しい展開は避け、あたたかく前向きなおはなしにする。
 - 最後のページで、贈る人が伝えたい言葉が自然に伝わるようにする。
 - 挿絵の指示(scene, characterSheet, coverScene)は画像生成AI向けに英語で書く。文字や吹き出しを絵に入れない指示にする。
@@ -16,7 +17,8 @@ export const SYSTEM = `あなたは、おじいちゃん・おばあちゃんが
 - scene には、そのページで描くもの(だれが・どこで・何をしている・表情・カメラの距離)を具体的に書く。`;
 
 export const StorySchema = z.object({
-  title: z.string().describe("絵本のタイトル(ひらがな中心、20文字以内)"),
+  title: z.string().describe("絵本のタイトル(漢字のレベルを守る、20文字以内)"),
+  message: z.string().describe("最後に伝えたい言葉。言い回しは変えず、漢字のレベルに合わせて表記だけ直す"),
   characterSheet: z.string().describe("English. Consistent visual description of the main characters."),
   coverScene: z.string().describe("English. Cover illustration scene."),
   artDirection: z.string().describe("English. Shared art direction for the whole book."),
@@ -67,6 +69,9 @@ ${memo.experience}
 最後に伝えたい言葉: ${memo.message}
 贈る人: ${memo.from}
 贈る相手: ${memo.to}
+
+${kanjiRule(kanjiLevelOf(memo))}
+- 題名、本文、message のすべてで守る。人の呼び名は、メモの書き方のままにする。
 ${memo.outline ? `\nおしゃべりで決めた、おはなしのながれ(このながれに沿って、ページに分けてください):\n${memo.outline}` : ""}
 ${memo.notes ? `\nそのほかに入れたいこと(できるだけ物語に生かしてください):\n${memo.notes}` : ""}`;
 }
@@ -78,6 +83,7 @@ export type ReviseArgs = {
   index: number;
   current: { text: string; scene: string };
   request: string;
+  kanjiLevel: KanjiLevel;
 };
 
 export function revisePrompt(args: ReviseArgs) {
@@ -93,6 +99,8 @@ ${all}
 いまの${args.index + 1}ページ目:
 文章: ${args.current.text}
 挿絵: ${args.current.scene}
+
+${kanjiRule(args.kanjiLevel)}
 
 ご希望: ${args.request}`;
 }
@@ -121,7 +129,8 @@ export const CHAT_SYSTEM = `あなたは、おじいちゃん・おばあちゃ�
 4. 聞いた体験を「はじめ・なか・おわり」に短くまとめて、reply の中に書いて見せ(memo に書くだけでは、相手に見えない)、ちがうところや足したいところがないか聞く。
    「絵本なので、ほんとうには なかった ふしぎなことを、ひとつ 足しても いいですよ」と誘い、中身はご本人に考えてもらう。
 5. 絵本の最後のページにのせる、お孫さんへの ひとことを聞く。体験談の中ですでに話していれば、「さいごの ことばは『…』で いいですか?」と確かめるだけにする。
-6. 最後に、だれに贈るか(呼び名)・お孫さんから何と呼ばれているかを1回でまとめて聞き(会話の中ですでにわかっていれば聞かない)、「この内容で絵本をつくりましょうか?」と聞く。
+6. 最後に、だれに贈るか(呼び名)と、その子が何さいか(または何年生か)を1回で聞く。次に、お孫さんから何と呼ばれているかを聞く。会話の中ですでにわかっていることは聞かない。年齢は、絵本に使う漢字を合わせるために聞く。生年月日は聞かない。
+   それから「この内容で絵本をつくりましょうか?」と聞く。
 
 つらい体験(戦争、災害、別れなど)が出たとき:
 - まず やさしく受け止める。くわしく聞き出そうとせず、話したいところまででよいと伝える。
@@ -151,6 +160,7 @@ memo には、これまでの会話でわかったことをすべて入れて返
 - outline: 決まったながれ。「はじめ: …」「なか: …」「おわり: …」の3行。決まったところまで書く。ご本人が足した「ほんとうには なかったこと」は、ここにだけ書く
 - notes: お孫さんの好きなものなど、体験談のほかに物語へ入れたいこと(箇条書き)
 - to: だれに贈るか(呼び名)。from: お孫さんから何と呼ばれているか。どちらも相手が言うまでは空文字にし、名前や呼び名を想像で書かない
+- age: 贈る相手の年齢か学年。「6さい」「小学2年生」のように、数字を使って短く書く。聞くまでは空文字にし、想像で書かない
 experience, hero, adventure, message がそろい、ながれの「おわり」まで決まったら、ready を true にする。
 相手がもっと話したそうなら、ready のあとも会話を続けてよい。`;
 
@@ -166,6 +176,7 @@ export const ChatSchema = z.object({
     notes: z.string().describe("体験談のほかに物語へ入れたいこと。箇条書き"),
     from: z.string(),
     to: z.string(),
+    age: z.string().describe("贈る相手の年齢か学年。例: 6さい、小学2年生。まだなら空文字"),
   }),
   ready: z.boolean(),
 });

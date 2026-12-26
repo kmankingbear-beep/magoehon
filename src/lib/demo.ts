@@ -44,7 +44,7 @@ export function demoStory(memo: Memo, storyPageCount: number): StoryResult {
 
 /* ---------- おためしのおしゃべり(AIのキーがないとき) ---------- */
 
-const SCRIPT: { key: keyof Memo | null; ask: (m: Memo) => string; choices?: (m: Memo) => string[] }[] = [
+const SCRIPT: { key: Exclude<keyof Memo, "kanjiLevel"> | null; ask: (m: Memo) => string; choices?: (m: Memo) => string[] }[] = [
   { key: null, ask: () => CHAT_OPENING },
   { key: "experience", ask: () => "よく 話してくださいましたね。それは いつごろ、どこでの ことですか?" },
   { key: "experience", ask: () => "けしきが 目に うかびます。そのとき、どんな きもちでしたか?" },

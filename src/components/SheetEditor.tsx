@@ -6,6 +6,7 @@ import {
   resolveText, sameRef, setSheet, sheetImage, type SheetRef,
 } from "@/lib/design";
 import { fileToImage } from "@/lib/importImage";
+import { kanjiLevelOf, unlearned } from "@/lib/kanji";
 import { platform } from "@/lib/platform";
 import { renderSheet, type BoxRect } from "@/lib/render";
 import {
@@ -59,6 +60,9 @@ export default function SheetEditor({ book, update, onNext }: { book: Book; upda
   const [draft, setDraft] = useState<Sheet | null>(null); // ドラッグ中の一時的なデザイン
   const [rects, setRects] = useState<BoxRect[]>([]);
   const editable = cur.kind !== "back";
+  // 年齢かレベルが決まっている絵本だけ、まだ習っていない漢字を知らせる
+  const hardKanji = cur.kind === "page" && (book.memo.age || book.memo.kanjiLevel !== undefined)
+    ? unlearned(book.pages[cur.index]?.text ?? "", kanjiLevelOf(book.memo)) : [];
 
   const curIdx = sheets.findIndex((s) => sameRef(s.ref, cur));
   const sheet = draft ?? getSheet(book, cur);
@@ -232,6 +236,8 @@ export default function SheetEditor({ book, update, onNext }: { book: Book; upda
           })}
         </div>
       </div>
+
+      {hardKanji.length > 0 && <p className="warn">まだ 習っていない漢字が あります: {hardKanji.join("、")}</p>}
 
       <div className="nav">
         <button className="btn big" disabled={curIdx === 0} onClick={() => go(curIdx - 1)}>◀ まえ</button>
@@ -464,7 +470,7 @@ function FixPanel({ book, cur, update }: { book: Book; cur: SheetRef; update: Up
           const r = await postJson<{ text: string; scene: string; redrawImage: boolean }>("/api/revise", {
             title: book.title, characterSheet: book.characterSheet,
             pages: book.pages.map((p) => ({ text: p.text })), index: i,
-            current: { text: page.text, scene: page.scene }, request,
+            current: { text: page.text, scene: page.scene }, request, kanjiLevel: kanjiLevelOf(book.memo),
           });
           ({ text, scene } = r);
           redraw = r.redrawImage && platform.aiImages;

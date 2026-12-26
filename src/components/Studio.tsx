@@ -6,6 +6,7 @@ import {
   ART_STYLES, EXTRA_PAGES, STORY_PAGE_OPTIONS, canMakeStory,
   type Book, type Memo, type ServerStatus, type StoryResult,
 } from "@/lib/types";
+import { KANJI_LEVELS, kanjiLevelOf } from "@/lib/kanji";
 import { platform } from "@/lib/platform";
 import { useSpeech } from "./useSpeech";
 import ChatStep from "./ChatStep";
@@ -195,7 +196,7 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
       onDone({
         id: initial?.id ?? newId(),
         title: story.title,
-        memo,
+        memo: { ...memo, message: story.message?.trim() || memo.message },
         style,
         storyPageCount: count,
         characterSheet: story.characterSheet,
@@ -243,6 +244,15 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
           ))}
         </div>
       </div>}
+      <div className="field">
+        <span className="label">漢字のレベル{memo.age && `(お子さん: ${memo.age})`}</span>
+        <div className="choices">
+          {KANJI_LEVELS.map((l) => (
+            <button key={l.id} className={`choice ${kanjiLevelOf(memo) === l.id ? "on" : ""}`} onClick={() => setMemo((m) => ({ ...m, kanjiLevel: l.id }))}>{l.label}</button>
+          ))}
+        </div>
+        <span className="hint">えらんだ学年までに 習う漢字だけを つかいます。年齢がわかれば 自動で えらびます</span>
+      </div>
       <div className="field">
         <span className="label">ページ数</span>
         <div className="choices">

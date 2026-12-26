@@ -11,6 +11,10 @@ export type Memo = {
   from: string;
   /** 贈る相手(例: はるとくん) */
   to: string;
+  /** お孫さんの年齢や学年(例: 6さい、小学2年生)。漢字のレベルを決めるのに使う */
+  age?: string;
+  /** 自分でえらんだ漢字のレベル。ないときは age から決める */
+  kanjiLevel?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /** お孫さんの好きなものなど、体験談のほかに物語へ入れたいこと */
   notes?: string;
   /** おしゃべりで決めた、おはなしのながれ(はじめ・なか・おわり) */
@@ -146,6 +150,8 @@ export type StoryResult = {
   characterSheet: string;
   coverScene: string;
   artDirection?: string;
+  /** 贈る言葉を、漢字のレベルに合わせて書きなおしたもの */
+  message?: string;
   pages: { text: string; scene: string }[];
 };
 

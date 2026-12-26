@@ -6,9 +6,9 @@ import { platform } from "@/lib/platform";
 import { useSpeech } from "./useSpeech";
 import { useVoice } from "./useVoice";
 
-const EMPTY: Memo = { experience: "", hero: "", adventure: "", message: "", from: "", to: "", notes: "", outline: "" };
+const EMPTY: Memo = { experience: "", hero: "", adventure: "", message: "", from: "", to: "", notes: "", outline: "", age: "" };
 
-const FIELDS: { key: keyof Memo; label: string }[] = [
+const FIELDS: { key: Exclude<keyof Memo, "kanjiLevel">; label: string }[] = [
   { key: "experience", label: "体験したこと" },
   { key: "hero", label: "主人公" },
   { key: "adventure", label: "どんなおはなし" },
@@ -16,6 +16,7 @@ const FIELDS: { key: keyof Memo; label: string }[] = [
   { key: "notes", label: "ほかに 入れたいこと" },
   { key: "message", label: "さいごの ひとこと" },
   { key: "to", label: "だれへ" },
+  { key: "age", label: "なんさい・なん年生" },
   { key: "from", label: "だれから" },
 ];
 
