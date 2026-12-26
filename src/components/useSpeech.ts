@@ -54,5 +54,5 @@ export function useSpeech(onText: (text: string) => void) {
 
   /** 聞きとり中の言葉。ブラウザの音声入力では おわってから まとめて届くので、いつも空 */
   const heard = "";
-  return { supported, listening, toggle, heard };
+  return { supported, listening, toggle, heard, checking: false };
 }

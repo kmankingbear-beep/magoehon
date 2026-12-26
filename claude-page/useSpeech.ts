@@ -21,6 +21,7 @@ let refused = false;
 
 export function useSpeech(onText: (text: string) => void) {
   const [d, setD] = useState<ClaudeDictation | null>(null);
+  const [checking, setChecking] = useState(true); // 声が使えるか しらべているあいだ
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState("");
   const cb = useRef(onText);
@@ -28,7 +29,7 @@ export function useSpeech(onText: (text: string) => void) {
   useEffect(() => { cb.current = onText; }, [onText]);
   useEffect(() => {
     let alive = true;
-    void ready.then((x) => { if (alive && !refused) setD(x); });
+    void ready.then((x) => { if (!alive) return; if (!refused) setD(x); setChecking(false); });
     return () => {
       alive = false;
       if (mine.current && active === mine.current) {
@@ -62,5 +63,5 @@ export function useSpeech(onText: (text: string) => void) {
     });
   }, [d, listening]);
 
-  return { supported: Boolean(d), listening, toggle, heard };
+  return { supported: Boolean(d), listening, toggle, heard, checking };
 }

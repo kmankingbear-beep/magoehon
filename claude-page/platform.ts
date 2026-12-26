@@ -38,6 +38,7 @@ async function savePdf(filename: string, data: Blob) {
 export const platform: Platform = {
   aiImages: false,
   importImage: true,
+  voiceOnly: true,
   prepareBook,
   savePdf,
   draft: {

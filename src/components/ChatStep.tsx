@@ -68,6 +68,9 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
 
   const mic = useSpeech(answer);
 
+  // 声だけで進めるときも、声が使えない端末では 文字の欄を出して 止まらないようにする
+  const showTyping = !platform.voiceOnly || (!mic.supported && !mic.checking);
+
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -150,10 +153,11 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
               </button>
             )}
             {mic.listening && mic.heard && <p className="heard">{mic.heard}</p>}
-            <form className="row" onSubmit={(e) => { e.preventDefault(); answer(text); }}>
+            {platform.voiceOnly && showTyping && <p className="hint">この端末では 声が使えないので、文字で こたえてください。パソコンの Chrome か Claudeのアプリなら、声で おはなしできます。</p>}
+            {showTyping && <form className="row" onSubmit={(e) => { e.preventDefault(); answer(text); }}>
               <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="文字で こたえることも できます" />
               <button className="btn big" disabled={!text.trim() || busy}>おくる</button>
-            </form>
+            </form>}
             <div className="row wrap">
               {last && voice.supported && <button className="btn small" onClick={() => voice.speak(last.text)}>🔁 もう一度 きく</button>}
               <button className="btn small" disabled={busy || !messages.some((m) => m.role === "user")} onClick={undo}>↩ ひとつ前に もどる</button>
@@ -171,7 +175,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
               </div>
             ))}
           </dl>
-          <button className="btn small ghost" onClick={() => onTypeInstead(memo)}>文字で 入力する</button>
+          {!platform.voiceOnly && <button className="btn small ghost" onClick={() => onTypeInstead(memo)}>文字で 入力する</button>}
         </aside>
       </div>
 
