@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/client";
 import { CHAT_OPENING, canMakeStory, type ChatMessage, type ChatTurn, type Memo } from "@/lib/types";
+import { platform } from "@/lib/platform";
 import { useSpeech } from "./useSpeech";
 import { useVoice } from "./useVoice";
 
@@ -27,10 +28,11 @@ function hasContent(v: unknown) {
 export default function ChatStep({ initial, onDone, onTypeInstead }: {
   initial?: Memo; onDone: (memo: Memo) => void; onTypeInstead: (memo: Memo) => void;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [memo, setMemo] = useState<Memo>(initial ?? EMPTY);
-  const [ready, setReady] = useState(false);
-  const [choices, setChoices] = useState<string[]>([]);
+  const [draft] = useState(() => platform.draft?.load() ?? null);
+  const [messages, setMessages] = useState<ChatMessage[]>(draft?.messages ?? [{ role: "assistant", text: CHAT_OPENING }]);
+  const [memo, setMemo] = useState<Memo>(draft?.memo ?? initial ?? EMPTY);
+  const [ready, setReady] = useState(draft?.ready ?? false);
+  const [choices, setChoices] = useState<string[]>(draft?.choices ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
@@ -70,8 +72,8 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    if (draft) return; // とちゅうからの つづき
     // はじめの質問は、体験したことについて。AIを待たずにすぐ出す
-    setMessages([{ role: "assistant", text: CHAT_OPENING }]);
     voice.speak(CHAT_OPENING);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -79,6 +81,11 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
   }, [messages, busy]);
+
+  useEffect(() => {
+    // 自分の返事が1つでもあれば、とちゅうを おぼえておく
+    if (messages.some((m) => m.role === "user")) platform.draft?.save({ messages, memo, ready, choices });
+  }, [messages, memo, ready, choices]);
 
   function undo() {
     // さいごの自分の返事と、それへのAIの返事を取り消す
@@ -120,7 +127,12 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
             )}
           </div>
 
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error">
+              {error}{" "}
+              {messages.at(-1)?.role === "user" && <button className="btn small" disabled={busy} onClick={() => void ask(messages)}>もう一度 ためす</button>}
+            </p>
+          )}
 
           {choices.length > 0 && !busy && (
             <div className="chat-choices">
@@ -137,6 +149,7 @@ export default function ChatStep({ initial, onDone, onTypeInstead }: {
                 {mic.listening ? "■ 聞いています… (おわったら おす)" : "🎤 おはなしする"}
               </button>
             )}
+            {mic.listening && mic.heard && <p className="heard">{mic.heard}</p>}
             <form className="row" onSubmit={(e) => { e.preventDefault(); answer(text); }}>
               <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="文字で こたえることも できます" />
               <button className="btn big" disabled={!text.trim() || busy}>おくる</button>

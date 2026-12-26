@@ -1,18 +1,19 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { illustrate, illustrateCharacters, newId, postJson } from "@/lib/client";
+import { getStatus, illustrate, illustrateCharacters, newId, postJson } from "@/lib/client";
 import { deleteBook, listBooks, saveBook } from "@/lib/store";
 import {
   ART_STYLES, EXTRA_PAGES, STORY_PAGE_OPTIONS, canMakeStory,
   type Book, type Memo, type ServerStatus, type StoryResult,
 } from "@/lib/types";
+import { platform } from "@/lib/platform";
 import { useSpeech } from "./useSpeech";
 import ChatStep from "./ChatStep";
 import SheetEditor, { SheetCanvas } from "./SheetEditor";
 import { ensureDesigns } from "@/lib/design";
 
 type Step = "home" | "chat" | "memo" | "generate" | "review" | "cover" | "print";
-const STEPS: { id: Step; label: string }[] = [
+const ALL_STEPS: { id: Step; label: string }[] = [
   { id: "chat", label: "AIとおしゃべり" },
   { id: "memo", label: "絵本のしたく" },
   { id: "generate", label: "AIがつくる" },
@@ -20,6 +21,9 @@ const STEPS: { id: Step; label: string }[] = [
   { id: "cover", label: "表紙と言葉" },
   { id: "print", label: "印刷用データ" },
 ];
+
+/** AIに絵をかいてもらわないときは「AIがつくる」をとばす */
+const STEPS = ALL_STEPS.filter((s) => s.id !== "generate" || platform.aiImages);
 
 const EMPTY_MEMO: Memo = { hero: "", adventure: "", message: "", from: "", to: "" };
 
@@ -30,7 +34,7 @@ export default function Studio() {
   const [chatMemo, setChatMemo] = useState<Memo | null>(null);
 
   useEffect(() => {
-    fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => setStatus({ textAI: false, imageAI: false }));
+    getStatus().then(setStatus).catch(() => setStatus({ textAI: false, imageAI: false }));
   }, []);
 
   const update = useCallback((fn: (b: Book) => Book) => {
@@ -56,7 +60,8 @@ export default function Studio() {
       <main className="main">
         {step === "home" && (
           <Home
-            onNew={() => { setBook(null); setChatMemo(null); setStep("chat"); }}
+            onNew={() => { platform.draft?.clear(); setBook(null); setChatMemo(null); setStep("chat"); }}
+            onResume={() => { setBook(null); setChatMemo(null); setStep("chat"); }}
             onOpen={(b) => { setBook(ensureDesigns(b)); setStep("review"); }}
           />
         )}
@@ -70,7 +75,13 @@ export default function Studio() {
           <MemoStep
             initial={book}
             initialMemo={chatMemo}
-            onDone={(b) => { const nb = ensureDesigns(b); setBook(nb); void saveBook(nb); setStep("generate"); }}
+            onDone={(b) => {
+              const nb = ensureDesigns(platform.prepareBook?.(b) ?? b);
+              setBook(nb);
+              void saveBook(nb);
+              platform.draft?.clear();
+              setStep(platform.aiImages ? "generate" : "review");
+            }}
           />
         )}
         {step === "generate" && book && <GenerateStep book={book} update={update} onNext={() => setStep("review")} />}
@@ -99,14 +110,17 @@ function Stepper({ step, onJump }: { step: Step; onJump?: (s: Step) => void }) {
 }
 
 /* ---------- ホーム ---------- */
-function Home({ onNew, onOpen }: { onNew: () => void; onOpen: (b: Book) => void }) {
+function Home({ onNew, onResume, onOpen }: { onNew: () => void; onResume: () => void; onOpen: (b: Book) => void }) {
   const [books, setBooks] = useState<Book[]>([]);
+  const [asking, setAsking] = useState<string | null>(null); // 「ほんとうに消す?」を出している絵本
+  const [hasDraft] = useState(() => Boolean(platform.draft?.load()));
   useEffect(() => { listBooks().then(setBooks); }, []);
   return (
     <section className="card center">
       <h1>お孫さんに贈る、<br />世界にひとつの絵本</h1>
       <p className="lead">あなたの体験したことを 聞かせてください。AIといっしょに 絵本にします。</p>
-      <button className="btn primary huge" onClick={onNew}>あたらしい絵本をつくる</button>
+      {hasDraft && <button className="btn primary huge" onClick={onResume}>さっきの おしゃべりの つづき</button>}
+      <button className={`btn huge ${hasDraft ? "" : "primary"}`} onClick={onNew}>あたらしい絵本をつくる</button>
       {books.length > 0 && (
         <>
           <h2>つくった絵本</h2>
@@ -120,11 +134,12 @@ function Home({ onNew, onOpen }: { onNew: () => void; onOpen: (b: Book) => void 
                 <button
                   className="btn small ghost"
                   onClick={async () => {
-                    if (!confirm(`「${b.title}」を消しますか?`)) return;
+                    if (asking !== b.id) { setAsking(b.id); return; }
+                    setAsking(null);
                     await deleteBook(b.id);
                     setBooks(await listBooks());
                   }}
-                >消す</button>
+                >{asking === b.id ? "ほんとうに 消す" : "消す"}</button>
               </li>
             ))}
           </ul>
@@ -220,14 +235,14 @@ function MemoStep({ initial, initialMemo, onDone }: { initial: Book | null; init
         <VoiceField label="だれへ?" hint="最初のページにのります" placeholder="例: はるとくん" value={memo.to} onChange={set("to")} />
       </div>
 
-      <div className="field">
+      {platform.aiImages && <div className="field">
         <span className="label">絵のふんいき</span>
         <div className="choices">
           {ART_STYLES.map((s) => (
             <button key={s.id} className={`choice ${style === s.id ? "on" : ""}`} onClick={() => setStyle(s.id)}>{s.label}</button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="field">
         <span className="label">ページ数</span>
         <div className="choices">
@@ -393,13 +408,13 @@ function CoverStep({ book, update, onNext }: { book: Book; update: (fn: (b: Book
             <VoiceField label="だれへ?" hint="" value={book.memo.to} onChange={setMemo("to")} />
           </div>
           <VoiceField label="最後のページの言葉" hint="絵本のおわりに大きくのります" value={book.memo.message} onChange={setMemo("message")} multiline />
-          <button className="btn big" disabled={busy} onClick={async () => {
+          {platform.aiImages && <button className="btn big" disabled={busy} onClick={async () => {
             setBusy(true);
             try {
               const r = await illustrate(book, book.coverScene, book.title, "", 1);
               update((b) => ({ ...b, coverImage: r.images[0], coverImageIsDummy: r.dummy }));
             } finally { setBusy(false); }
-          }}>表紙の絵を かきなおす</button>
+          }}>表紙の絵を かきなおす</button>}
         </div>
       </div>
       <p className="hint">文字の場所や かざりは、まえの「かざりつけ」で かえられます。</p>
@@ -411,6 +426,8 @@ function CoverStep({ book, update, onNext }: { book: Book; update: (fn: (b: Book
 /* ---------- 5. 印刷用PDF ---------- */
 function PrintStep({ book, onBack }: { book: Book; onBack: () => void }) {
   const [url, setUrl] = useState("");
+  const [pdf, setPdf] = useState<Blob | null>(null);
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [spec, setSpec] = useState("");
@@ -427,7 +444,9 @@ function PrintStep({ book, onBack }: { book: Book; onBack: () => void }) {
     try {
       const { buildBookPdf } = await import("@/lib/pdf");
       const bytes = await buildBookPdf(book, (d, t) => setProg(` ${d} / ${t}`));
-      setUrl(URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" })));
+      const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+      setPdf(blob);
+      setUrl(URL.createObjectURL(blob));
     } catch (e) {
       console.error(e);
       setError("PDFをつくれませんでした。もう一度お試しください。");
@@ -449,6 +468,19 @@ function PrintStep({ book, onBack }: { book: Book; onBack: () => void }) {
       {error && <p className="error">{error}</p>}
       {!url ? (
         <button className="btn primary huge" disabled={busy} onClick={make}>{busy ? `PDFをつくっています…${prog}` : "PDFをつくる"}</button>
+      ) : platform.savePdf && pdf ? (
+        <>
+          <p className="lead center">{saved ? "保存しました。" : "PDFが できました。下のボタンで 保存してください。"}</p>
+          <button className="btn primary huge" onClick={async () => {
+            setError("");
+            try {
+              await platform.savePdf!(`${book.title}.pdf`, pdf);
+              setSaved(true);
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "保存できませんでした。");
+            }
+          }}>PDFを保存する</button>
+        </>
       ) : (
         <>
           <a className="btn primary huge" href={url} download={`${book.title}.pdf`}>PDFをダウンロード</a>

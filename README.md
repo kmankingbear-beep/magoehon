@@ -46,3 +46,8 @@ npm run dev                  # http://localhost:3000
 - 挿絵: Google Gemini の画像生成(既定 `gemini-nano-banana-2.1`、Interactions API、2K、3:2)。設定画を見本画像として毎回渡し、人物の見た目をそろえる。予備で OpenAI にも対応(`src/lib/ai.ts` の `generateIllustration`)。返す画像は sharp で JPEG にして軽くする。
 - PDF: ブラウザ内で pdf-lib により作成(`src/lib/pdf.ts`)
 - APIキーはサーバー側(`src/app/api/*`)だけで使い、ブラウザには出さない。
+
+## Claudeの中で動くページ(claude-page/)
+
+`node claude-page/build.mjs` で `claude-page/dist/index.html` ができます。Claudeのページ(artifact)として公開すると、おしゃべりも文章も、開いた人のClaudeで動きます(鍵は不要、絵の生成はなし)。
+画面とAIへのお願いの文章(`src/lib/prompts.ts`)は公開アプリと共通で、ちがうところだけ `claude-page/` のファイルに置きかわります。

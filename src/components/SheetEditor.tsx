@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { illustrate, postJson } from "@/lib/client";
 import {
-  IMAGE_SIZE_MAX, IMAGE_SIZE_MIN, applyImageSize, applyLayout, getSheet, imageRect, imageSizeOf, listSheets, newFreeBox,
+  IMAGE_SIZE_MAX, IMAGE_SIZE_MIN, applyImageSize, applyLayout, defaultCoverSheet, getSheet, imageRect, imageSizeOf, listSheets, newFreeBox,
   resolveText, sameRef, setSheet, sheetImage, type SheetRef,
 } from "@/lib/design";
+import { fileToImage } from "@/lib/importImage";
+import { platform } from "@/lib/platform";
 import { renderSheet, type BoxRect } from "@/lib/render";
 import {
   BG_COLORS, IMAGE_LAYOUTS, TEXT_COLORS, TEXT_DECORS,
@@ -73,7 +75,7 @@ export default function SheetEditor({ book, update, onNext }: { book: Book; upda
     setCur(s.ref);
     setDraft(null);
     let next = tool;
-    if (tool === "fix" && s.ref.kind !== "page" && s.ref.kind !== "cover") next = "layout";
+    if (tool === "fix" && s.ref.kind !== "page" && !(s.ref.kind === "cover" && platform.aiImages)) next = "layout";
     setTool(next);
     // 「もじ」を開いているときは、つぎのページでも さいしょの文字を えらんでおく
     setSelected(next === "text" ? getSheet(book, s.ref).texts[0]?.id ?? null : null);
@@ -81,6 +83,21 @@ export default function SheetEditor({ book, update, onNext }: { book: Book; upda
   const openText = () => {
     setTool("text");
     if (!selected) setSelected(sheet.texts[0]?.id ?? null);
+  };
+  /** 手もとの写真や絵を このページに入れる(img がなければ はずす) */
+  const putImage = (img?: string) => {
+    setDraft(null);
+    update((b) => {
+      const s = getSheet(b, cur);
+      if (cur.kind === "cover") {
+        const next = { ...b, coverImage: img, coverImageIsDummy: false };
+        if (!img) return platform.prepareBook ? { ...next, coverSheet: platform.prepareBook(next).coverSheet } : next;
+        return b.coverImage ? next : setSheet(next, cur, { ...defaultCoverSheet(), bg: s.bg });
+      }
+      if (cur.kind !== "page") return b;
+      const next = { ...b, pages: b.pages.map((p, i) => (i === cur.index ? { ...p, image: img, imageIsDummy: false } : p)) };
+      return b.pages[cur.index].image && img ? next : setSheet(next, cur, applyLayout(s, img ? "top" : "none"));
+    });
   };
   /** 本文の大きさを 物語の全ページで そろえる */
   const sizeAllBodies = (size: number) => update((b) => ({
@@ -235,7 +252,7 @@ export default function SheetEditor({ book, update, onNext }: { book: Book; upda
       {editable ? (
         <>
           <div className="tabs" role="tablist">
-            {(cur.kind === "page" || cur.kind === "cover") && (
+            {(cur.kind === "page" || (cur.kind === "cover" && platform.aiImages)) && (
               <button className={`tab ${tool === "fix" ? "on" : ""}`} onClick={() => setTool("fix")}>🪄 AIになおしてもらう</button>
             )}
             <button className={`tab ${tool === "layout" ? "on" : ""}`} onClick={() => { setTool("layout"); setSelected(null); }}>🖼 絵の大きさ・ならべかた</button>
@@ -245,7 +262,9 @@ export default function SheetEditor({ book, update, onNext }: { book: Book; upda
             {tool === "fix" && <FixPanel book={book} cur={cur} update={update} />}
             {tool === "layout" && (
               <LayoutPanel
+                key={sheets[curIdx]?.label}
                 sheet={sheet} hasImage={Boolean(sheetImage(book, cur))} onChange={commit} onLive={setDraft}
+                onImage={platform.importImage && (cur.kind === "page" || cur.kind === "cover") ? putImage : undefined}
                 onAll={cur.kind === "page" && book.pages.length > 1 ? () => imageSizeAll(sheet.imageLayout, imageSizeOf(sheet)) : undefined}
               />
             )}
@@ -283,14 +302,34 @@ function LayoutIcon({ id }: { id: ImageLayout }) {
   );
 }
 
-function LayoutPanel({ sheet, hasImage, onChange, onLive, onAll }: {
+function LayoutPanel({ sheet, hasImage, onChange, onLive, onAll, onImage }: {
   sheet: Sheet; hasImage: boolean; onChange: (s: Sheet) => void; onLive: (s: Sheet) => void; onAll?: () => void;
+  onImage?: (img?: string) => void;
 }) {
+  const [imgError, setImgError] = useState("");
   const size = imageSizeOf(sheet);
   const pct = Math.round(size * 100);
   const step = 0.05;
   return (
     <div className="panel-body">
+      {onImage && (
+        <>
+          <div className="row wrap">
+            <label className="btn big">
+              📷 {hasImage ? "べつの 写真や絵に かえる" : "写真や 絵を 入れる"}
+              <input type="file" accept="image/*" className="file-hidden" onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                setImgError("");
+                try { onImage(await fileToImage(f)); } catch { setImgError("この写真は 読みこめませんでした。べつの写真で おためしください。"); }
+              }} />
+            </label>
+            {hasImage && <button className="btn big ghost" onClick={() => onImage(undefined)}>はずす</button>}
+          </div>
+          {imgError && <p className="error">{imgError}</p>}
+        </>
+      )}
       {hasImage && sheet.imageLayout !== "none" && (
         <>
           <span className="label">絵の 大きさ <b className="size-now">{pct}%</b></span>
@@ -428,7 +467,7 @@ function FixPanel({ book, cur, update }: { book: Book; cur: SheetRef; update: Up
             current: { text: page.text, scene: page.scene }, request,
           });
           ({ text, scene } = r);
-          redraw = r.redrawImage;
+          redraw = r.redrawImage && platform.aiImages;
           update((b) => ({ ...b, pages: b.pages.map((q, j) => (j === i ? { ...q, text, scene } : q)) }));
         }
         if (redraw) {
@@ -452,7 +491,7 @@ function FixPanel({ book, cur, update }: { book: Book; cur: SheetRef; update: Up
 
   return (
     <div className="panel-body">
-      <span className="hint">例:「もっとやさしい色に」「ねこも出して」「文章をみじかく」</span>
+      <span className="hint">{platform.aiImages ? "例:「もっとやさしい色に」「ねこも出して」「文章をみじかく」" : "例:「文章をみじかく」「もっと わくわくする かんじに」"}</span>
       <span className="row">
         <input className="input" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="なおしたいことを入れてください" />
         {supported && <button className={`btn mic ${listening ? "on" : ""}`} onClick={toggle}>{listening ? "■ とめる" : "🎤 話す"}</button>}
@@ -461,7 +500,7 @@ function FixPanel({ book, cur, update }: { book: Book; cur: SheetRef; update: Up
         {cur.kind === "page" && (
           <button className="btn primary big" disabled={!request.trim() || busy} onClick={() => run("fix")}>{busy ? "なおしています…" : "AIになおしてもらう"}</button>
         )}
-        <button className="btn big" disabled={busy} onClick={() => run("redraw")}>{busy ? "かいています…" : "絵を かきなおす"}</button>
+        {platform.aiImages && <button className="btn big" disabled={busy} onClick={() => run("redraw")}>{busy ? "かいています…" : "絵を かきなおす"}</button>}
       </div>
       {error && <p className="error">{error}</p>}
       {(() => {

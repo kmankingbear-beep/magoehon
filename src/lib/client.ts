@@ -1,11 +1,16 @@
 import { drawDummyIllustration } from "./dummyImage";
-import { ART_STYLES, type Book } from "./types";
+import { ART_STYLES, type Book, type ServerStatus } from "./types";
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || "うまくいきませんでした。もう一度お試しください。");
   return json as T;
+}
+
+/** どのAIが使えるか */
+export async function getStatus(): Promise<ServerStatus> {
+  return (await fetch("/api/status")).json();
 }
 
 /** 見本として送る絵は小さくする(通信を軽くするため) */

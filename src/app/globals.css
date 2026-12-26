@@ -362,3 +362,10 @@ button, input, textarea { font: inherit; color: inherit; }
   .choice.layout .licon { width: 44px; height: 30px; flex: none; }
   .choice.layout.on::before { content: none; }
 }
+
+/* 聞きとり中の言葉 */
+.heard { margin: 0; padding: 0.5rem 0.9rem; border-radius: 14px; background: #eef7ff; }
+/* 写真を入れるボタン(ファイルの欄は見せない) */
+.file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.btn { position: relative; }
+label.btn:focus-within { border-color: var(--accent); }
